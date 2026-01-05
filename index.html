@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Data Pro + Carian</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 30px; background-color: #f0f2f5; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.08); }
+        h2 { color: #1a73e8; margin-top: 0; }
+        
+        .input-group, .search-group { display: flex; gap: 10px; margin-bottom: 20px; }
+        input { flex: 1; padding: 12px; border: 2px solid #eee; border-radius: 8px; outline: none; transition: 0.3s; }
+        input:focus { border-color: #1a73e8; }
+        
+        #searchInput { background-color: #fff9c4; border-color: #fbc02d; }
+
+        .btn { padding: 10px 20px; border: none; cursor: pointer; border-radius: 8px; font-weight: bold; transition: 0.2s; }
+        .btn-tambah { background-color: #1a73e8; color: white; }
+        .btn-excel { background-color: #1d6f42; color: white; }
+        .btn-pdf { background-color: #d93025; color: white; }
+        .btn-padam { background-color: #ff4d4d; color: white; padding: 6px 12px; font-size: 12px; }
+        .btn:hover { opacity: 0.8; transform: translateY(-1px); }
+
+        .action-buttons { margin-bottom: 15px; display: flex; gap: 10px; border-top: 1px solid #eee; pt: 15px; padding-top: 15px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #f2f2f2; padding: 14px; text-align: left; }
+        th { background-color: #f8f9fa; color: #5f6368; text-transform: uppercase; font-size: 13px; }
+        tr:nth-child(even) { background-color: #fafafa; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Sistem Pengurusan Data</h2>
+
+    <div class="input-group">
+        <input type="text" id="userInput" placeholder="Tambah data baharu...">
+        <button class="btn btn-tambah" onclick="tambahData()">+ Tambah</button>
+    </div>
+
+    <div class="search-group">
+        <input type="text" id="searchInput" onkeyup="cariData()" placeholder="🔍 Cari dalam jadual...">
+    </div>
+
+    <div class="action-buttons">
+        <button class="btn btn-excel" onclick="eksportExcel()">Simpan ke Excel</button>
+        <button class="btn btn-pdf" onclick="eksportPDF()">Simpan ke PDF</button>
+    </div>
+
+    <table id="myTable">
+        <thead>
+            <tr>
+                <th>No.</th>
+                <th>Kandungan</th>
+                <th>Tindakan</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", muatData);
+
+    function tambahData() {
+        const input = document.getElementById("userInput");
+        const teks = input.value.trim();
+        if (teks === "") return alert("Sila masukkan teks!");
+
+        let senaraiData = JSON.parse(localStorage.getItem("dataJadual")) || [];
+        senaraiData.push(teks);
+        localStorage.setItem("dataJadual", JSON.stringify(senaraiData));
+        
+        input.value = "";
+        muatData();
+    }
+
+    function muatData() {
+        const tableBody = document.querySelector("#myTable tbody");
+        tableBody.innerHTML = "";
+        let senaraiData = JSON.parse(localStorage.getItem("dataJadual")) || [];
+
+        senaraiData.forEach((teks, index) => {
+            const baris = tableBody.insertRow();
+            baris.innerHTML = `
+                <td>${index + 1}</td>
+                <td>${teks}</td>
+                <td><button class="btn btn-padam" onclick="padamData(${index})">Padam</button></td>
+            `;
+        });
+    }
+
+    // --- FUNGSI CARIAN (SEARCH) ---
+    function cariData() {
+        const input = document.getElementById("searchInput");
+        const filter = input.value.toLowerCase();
+        const table = document.getElementById("myTable");
+        const tr = table.getElementsByTagName("tr");
+
+        // Mula dari index 1 untuk mengabaikan header (th)
+        for (let i = 1; i < tr.length; i++) {
+            let td = tr[i].getElementsByTagName("td")[1]; // Kolum Kandungan
+            if (td) {
+                let txtValue = td.textContent || td.innerText;
+                if (txtValue.toLowerCase().indexOf(filter) > -1) {
+                    tr[i].style.display = "";
+                } else {
+                    tr[i].style.display = "none";
+                }
+            }
+        }
+    }
+
+    function padamData(index) {
+        if(confirm("Adakah anda pasti mahu padam?")) {
+            let senaraiData = JSON.parse(localStorage.getItem("dataJadual")) || [];
+            senaraiData.splice(index, 1);
+            localStorage.setItem("dataJadual", JSON.stringify(senaraiData));
+            muatData();
+        }
+    }
+
+    function eksportExcel() {
+        const jadual = document.getElementById("myTable");
+        const wb = XLSX.utils.table_to_book(jadual, {sheet: "Data"});
+        XLSX.writeFile(wb, "Data_Koding.xlsx");
+    }
+
+    function eksportPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        doc.text("Laporan Data Pelanggan", 14, 15);
+        doc.autoTable({ 
+            html: '#myTable',
+            startY: 20,
+            columns: [ {header: 'No.', dataKey: 'no'}, {header: 'Kandungan', dataKey: 'teks'} ],
+            didParseCell: function(data) { if (data.column.index === 2) data.cell.text = ""; }
+        });
+        doc.save("Data_Koding.pdf");
+    }
+</script>
+
+</body>
+</html>
