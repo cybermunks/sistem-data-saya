@@ -48,12 +48,16 @@
         <input type="text" id="searchInput" onkeyup="cariData()" placeholder="🔍 Cari dalam jadual...">
     </div>
 
-    <div class="action-buttons">
-        <button class="btn btn-excel" onclick="eksportExcel()">Simpan ke Excel</button>
-        <button class="btn btn-pdf" onclick="eksportPDF()">Simpan ke PDF</button>
-    </div>
-
-    <table id="myTable">
+<div class="action-buttons">
+    <button class="btn btn-excel" onclick="eksportExcel()">Simpan ke Excel</button>
+    <button class="btn btn-pdf" onclick="eksportPDF()">Simpan ke PDF</button>
+    <button class="btn btn-json" onclick="eksportJSON()" style="background-color: #f39c12; color: white;">Simpan ke JSON</button>
+    
+    <button class="btn" onclick="document.getElementById('importFile').click()" style="background-color: #9b59b6; color: white;">Muat Naik JSON</button>
+    <input type="file" id="importFile" style="display:none" accept=".json" onchange="importJSON(this)">
+</div>
+    
+<table id="myTable">
         <thead>
             <tr>
                 <th>No.</th>
@@ -144,6 +148,68 @@
         });
         doc.save("Data_Koding.pdf");
     }
+
+    function eksportJSON() {
+    // Ambil data dari LocalStorage
+    let senaraiData = localStorage.getItem("dataJadual");
+    
+    if (!senaraiData) return alert("Tiada data untuk disimpan!");
+
+    // Cipta fail Blob (Binary Large Object)
+    const blob = new Blob([senaraiData], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    
+    // Cipta pautan muat turun sementara
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "data_simpanan.json";
+    document.body.appendChild(a);
+    a.click();
+    
+    // Buang pautan selepas muat turun
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
+
+function importJSON(input) {
+    const fail = input.files[0];
+    
+    if (fail) {
+        const pembaca = new FileReader();
+        
+        pembaca.onload = function(e) {
+            try {
+                // 1. Baca kandungan fail
+                const kandungan = e.target.result;
+                const dataDiimport = JSON.parse(kandungan);
+
+                // 2. Pastikan data adalah dalam bentuk Array
+                if (Array.isArray(dataDiimport)) {
+                    // 3. Simpan ke LocalStorage
+                    localStorage.setItem("dataJadual", JSON.stringify(dataDiimport));
+                    
+                    // 4. Kemaskini jadual di skrin
+                    muatData();
+                    alert("Data berjaya dimuat naik!");
+                } else {
+                    alert("Format fail JSON tidak sah!");
+                }
+            } catch (ralat) {
+                alert("Gagal membaca fail JSON: " + ralat);
+            }
+        };
+
+        pembaca.readAsText(fail);
+    }
+    
+    // Set semula input supaya boleh pilih fail yang sama semula jika perlu
+    input.value = "";
+}
+
+let lama = JSON.parse(localStorage.getItem("dataJadual")) || [];
+let gabung = lama.concat(dataDiimport);
+localStorage.setItem("dataJadual", JSON.stringify(gabung));
+
 </script>
 
 </body>
